@@ -52,3 +52,73 @@ def main():
 
 if __name__ == "__main__":
     main()
+import random
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, ContextTypes
+
+# توليد أرقام وهمية
+def gen_number(country):
+    prefixes = {
+        "sudani": ["091", "012", "096"], # زين, سوداني, MTN
+        "egypt": ["010", "011", "012", "015"], # فودافون, اتصالات, أورانج, وي
+        "saudi": ["050", "053", "054", "055", "056", "058", "059"], # STC, موبايلي, زين
+        "germany": ["0151", "0152", "0157", "0160", "0170", "0171"], # بادئات موبايل ألمانية
+        "yemen": ["070", "071", "073", "077", "078"] # يمن موبايل, سبأفون, MTN, واي
+    }
+    prefix = random.choice(prefixes[country])
+
+    # طول الرقم يختلف حسب الدولة
+    if country == "germany":
+        return f"+49 {prefix}{random.randint(1000000, 9999999)}" # ألمانيا 11 خانة بعد +49
+    else:
+        return f"{prefix}{random.randint(1000000, 9999999)}" # 10 خانات للباقي
+
+def gen_otp():
+    return f"{random.randint(100000, 999999)}"
+
+# أزرار البوت
+def main_menu():
+    keyboard = [
+        [InlineKeyboardButton("🇸🇩 السودان", callback_data='sudani'),
+         InlineKeyboardButton("🇪🇬 مصر", callback_data='egypt')],
+        [InlineKeyboardButton("🇸🇦 السعودية", callback_data='saudi'),
+         InlineKeyboardButton("🇩🇪 ألمانيا", callback_data='germany')],
+        [InlineKeyboardButton("🇾🇪 اليمن", callback_data='yemen')],
+    ]
+    return InlineKeyboardMarkup(keyboard)
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "أهلاً في بوت الأرقام الوهمية 🔢\nاختر الدولة:",
+        reply_markup=main_menu()
+    )
+
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    country = query.data
+    number = gen_number(country)
+    otp = gen_otp()
+
+    country_names = {
+        "sudani": "السودان 🇸🇩",
+        "egypt": "مصر 🇪🇬",
+        "saudi": "السعودية 🇸🇦",
+        "germany": "ألمانيا 🇩🇪",
+        "yemen": "اليمن 🇾🇪"
+    }
+
+    await query.edit_message_text(
+        f"**{country_names[country]}**\n\n"
+        f"📱 الرقم: `{number}`\n"
+        f"🔑 كود OTP: `{otp}`\n\n"
+        f"_أرقام وهمية للتجربة والتطوير فقط_",
+        parse_mode='Markdown',
+        reply_markup=main_menu()
+    )
+
+app = ApplicationBuilder().token("TOKEN_بتاعك_هنا").build()
+app.add_handler(CommandHandler("start", start))
+app.add_handler(CallbackQueryHandler(button_handler))
+app.run_polling()
